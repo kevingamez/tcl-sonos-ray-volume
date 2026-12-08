@@ -1,0 +1,6 @@
+build/
+*.apk
+*.idsig
+# La llave de firma se genera sola en cada computadora y no se publica
+*.keystore
+.DS_Store

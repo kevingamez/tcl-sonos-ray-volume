@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Volumen Sonos</string>
+    <string name="desc">Copia el volumen de la TV a la Sonos Ray.</string>
+</resources>
