@@ -3,7 +3,7 @@ package app.tvsonosvolume;
 import android.app.Activity;
 import android.os.Bundle;
 
-/** Solo existe para sacar la app del estado "detenida": Android no enlaza servicios de apps que nunca se abrieron. */
+/** Only exists to take the app out of the "stopped" state: Android does not bind services of apps that were never opened. */
 public class Start extends Activity {
     @Override
     protected void onCreate(Bundle b) {

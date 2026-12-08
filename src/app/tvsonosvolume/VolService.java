@@ -40,26 +40,26 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Copia el volumen de la TV a la Sonos Ray y tapa la UI de volumen de la TCL con la de la Ray.
- * La TCL se queda con las teclas de volumen antes que cualquier app, pero en salida óptica
- * igual mueve su volumen interno: eso es lo que se escucha y se copia.
- * Es un servicio de accesibilidad para que Android lo mantenga vivo y para poder dibujar
- * por encima de las ventanas del sistema.
+ * Copies the TV volume to the Sonos Ray and covers the TCL volume UI with the Ray's own.
+ * The TCL consumes the volume keys before any app sees them, but on optical output it still
+ * moves its internal volume: that is what gets observed and copied.
+ * It is an accessibility service so Android keeps it alive and so it can draw
+ * above the system windows.
  */
 public class VolService extends AccessibilityService {
-    // La Ray se busca sola en la red por su modelo. La IP encontrada se guarda y, si deja de responder, se vuelve a buscar.
+    // The Ray is found on the network by its model. The found IP is saved and, if it stops answering, searched again.
     private static final String RAY_MODEL = "<modelName>Sonos Ray</modelName>";
-    // valor de Settings.Global tcl_device_out_type con salida óptica, sacado de la SystemUI de la TCL
+    // value of Settings.Global tcl_device_out_type on optical output, taken from the TCL SystemUI
     private static final int TCL_OPTICAL = 32;
 
-    // shortcut: posiciones de la barra y el aviso de la TCL medidas en una TCL 65A400 Pro con dumpsys window, en pantalla de 1920x1080.
-    // Si otro modelo o una actualización de la TCL los mueve, hay que volver a medirlas.
-    // Se tapan con 2 px de margen y el mismo centro de esquina, así no se asoma ni el antialias de la TCL.
+    // shortcut: positions of the TCL slider and toast measured on a TCL 65A400 Pro with dumpsys window, on a 1920x1080 screen.
+    // If another model or a TCL update moves them, measure them again.
+    // They are covered with a 2 px margin and the same corner center, so not even the TCL antialiasing peeks out.
     private static final int OUT = 2;
     private static final int[] TCL_SLIDER = {1750 - OUT, 340 - OUT, 88 + 2 * OUT, 400 + 2 * OUT};
     private static final float TCL_SLIDER_RADIUS = 6 + OUT;
     private static final int[] TCL_TOAST = {525 - OUT, 900 - OUT, 870 + 2 * OUT, 116 + 2 * OUT};
-    private static final long TCL_TOAST_MS = 3500 + 400; // el aviso dura 3,5 s más su animación de salida
+    private static final long TCL_TOAST_MS = 3500 + 400; // the toast lasts 3.5 s plus its exit animation
 
     private final ExecutorService net = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -72,10 +72,10 @@ public class VolService extends AccessibilityService {
     private Slider slider;
     private Pill pill;
 
-    // Lo que se quiere en la Ray y lo último que se le mandó. Si se mantiene apretado el botón,
-    // los envíos pendientes se juntan y solo viaja el valor final.
+    // What the Ray should be at and what was last sent to it. While a button is held down,
+    // pending sends collapse and only the final value goes out.
     private volatile int wantVol = -1, wantMute = -1;
-    private int sentVol = -1, sentMute = -1; // solo los toca el hilo de red
+    private int sentVol = -1, sentMute = -1; // only touched by the network thread
 
     private final BroadcastReceiver onVolume = new BroadcastReceiver() {
         @Override
@@ -91,14 +91,14 @@ public class VolService extends AccessibilityService {
         rayIp = prefs.getString("ip", null);
         IntentFilter f = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
         f.addAction("android.media.STREAM_MUTE_CHANGED_ACTION");
-        // Android 13+ exige declarar si el receptor acepta broadcasts de afuera: son del sistema
+        // Android 13+ requires declaring whether the receiver accepts outside broadcasts: these are system ones
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(onVolume, f, RECEIVER_EXPORTED);
         else registerReceiver(onVolume, f);
-        lastVol = toSonos(); // al arrancar no se toca la Ray, solo se copia lo que cambie después
+        lastVol = toSonos(); // the Ray is not touched on start, only later changes are copied
         lastMuted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
 
-        // Las ventanas se crean y dibujan ya, transparentes: así el primer toque no espera el primer dibujo
-        // y el aviso de la TCL no alcanza a verse.
+        // The windows are created and drawn right away, transparent: so the first press does not wait for
+        // the first draw and the TCL toast never gets a chance to show.
         slider = new Slider(this);
         pill = new Pill(this);
         slider.setAlpha(0f);
@@ -125,12 +125,12 @@ public class VolService extends AccessibilityService {
         boolean changed = vol != lastVol || lastMuted == null || muted != lastMuted;
         lastVol = vol;
         lastMuted = muted;
-        // con los parlantes de la TV la TCL maneja todo sola: ni se tapa su UI ni se toca la Ray
+        // with the TV speakers the TCL handles everything: its UI is not covered and the Ray is not touched
         if (!optical()) {
             hideUi();
             return;
         }
-        // la TCL muestra su aviso en cada toque, aunque el volumen no cambie (por ejemplo en 0 o 100)
+        // the TCL shows its toast on every press, even when the volume does not change (for example at 0 or 100)
         showUi(vol, muted, null);
         if (!changed) return;
         wantVol = vol;
@@ -140,19 +140,19 @@ public class VolService extends AccessibilityService {
 
     private void flush() {
         int v = wantVol, m = wantMute;
-        if (v == sentVol && m == sentMute) return; // ya lo mandó un envío anterior
+        if (v == sentVol && m == sentMute) return; // an earlier send already did it
         try {
             try {
-                if (rayIp == null) throw new IOException("Todavía no se ha encontrado la Ray");
+                if (rayIp == null) throw new IOException("The Ray has not been found yet");
                 push(v, m);
             } catch (IOException e) {
-                Log.w("SonosVol", "La Ray no respondió en " + rayIp + ", buscándola en la red", e);
+                Log.w("SonosVol", "The Ray did not answer at " + rayIp + ", searching the network", e);
                 if (!rediscover()) throw e;
                 push(v, m);
             }
         } catch (IOException e) {
-            Log.w("SonosVol", "La Ray no responde", e);
-            ui.post(() -> showUi(v, m == 1, "La Sonos Ray no responde"));
+            Log.w("SonosVol", "The Ray is not answering", e);
+            ui.post(() -> showUi(v, m == 1, "Sonos Ray is not responding"));
         }
     }
 
@@ -167,7 +167,7 @@ public class VolService extends AccessibilityService {
         }
     }
 
-    /** Busca la Ray por SSDP, el descubrimiento de UPnP que usa Sonos, y guarda su IP. */
+    /** Finds the Ray with SSDP, the UPnP discovery Sonos uses, and saves its IP. */
     private boolean rediscover() {
         byte[] q = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\n"
                 + "ST: urn:schemas-upnp-org:device:ZonePlayer:1\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
@@ -175,7 +175,7 @@ public class VolService extends AccessibilityService {
         Set<String> seen = new HashSet<>();
         try (DatagramSocket s = new DatagramSocket()) {
             InetAddress group = InetAddress.getByName("239.255.255.250");
-            for (int i = 0; i < 2; i++) s.send(new DatagramPacket(q, q.length, group, 1900)); // UDP puede perder uno
+            for (int i = 0; i < 2; i++) s.send(new DatagramPacket(q, q.length, group, 1900)); // UDP may drop one
             long until = System.currentTimeMillis() + 3000;
             byte[] buf = new byte[2048];
             while (System.currentTimeMillis() < until) {
@@ -183,17 +183,17 @@ public class VolService extends AccessibilityService {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 s.receive(p);
                 Matcher m = location.matcher(new String(p.getData(), 0, p.getLength(), StandardCharsets.US_ASCII));
-                // cada parlante Sonos responde varias veces: su descripción se revisa una sola vez
+                // every Sonos speaker answers several times: its description is checked only once
                 if (!m.find() || !seen.add(m.group(1))) continue;
                 if (get(m.group(1)).contains(RAY_MODEL)) {
                     rayIp = p.getAddress().getHostAddress();
                     prefs.edit().putString("ip", rayIp).apply();
-                    Log.i("SonosVol", "Ray encontrada en " + rayIp);
+                    Log.i("SonosVol", "Ray found at " + rayIp);
                     return true;
                 }
             }
         } catch (IOException e) {
-            Log.w("SonosVol", "No se encontró una Sonos Ray en la red", e);
+            Log.w("SonosVol", "No Sonos Ray found on the network", e);
         }
         return false;
     }
@@ -212,7 +212,7 @@ public class VolService extends AccessibilityService {
                 c.disconnect();
             }
         } catch (IOException e) {
-            return ""; // un parlante que no responde simplemente no es candidato
+            return ""; // a speaker that does not answer is simply not a candidate
         }
     }
 
@@ -232,7 +232,7 @@ public class VolService extends AccessibilityService {
         }
         try (InputStream in = c.getInputStream()) {
             byte[] buf = new byte[1024];
-            while (in.read(buf) > 0) { } // se lee la respuesta para que la conexión se pueda reusar
+            while (in.read(buf) > 0) { } // the response is read so the connection can be reused
         } finally {
             c.disconnect();
         }
@@ -241,7 +241,7 @@ public class VolService extends AccessibilityService {
     private void showUi(int vol, boolean muted, String error) {
         slider.set(muted ? 0 : vol, muted);
         pill.set(vol, muted, error);
-        // entra sin animación: si hiciera fade, la UI de la TCL se vería por detrás un instante
+        // shown without animation: a fade in would let the TCL UI show through for a moment
         for (View v : new View[]{slider, pill}) {
             v.animate().cancel();
             v.setAlpha(1f);
@@ -273,7 +273,7 @@ public class VolService extends AccessibilityService {
     private static final int TRACK = Color.argb(46, 255, 255, 255);
     private static final int DIM = Color.argb(150, 255, 255, 255);
 
-    /** Parlante como el de la TCL: caja redondeada con cono y tweeter, tachado si está en silencio. */
+    /** Speaker like the TCL one: rounded box with woofer and tweeter, struck through when muted. */
     static void drawSpeaker(Canvas c, Paint p, float cx, float cy, float h, boolean slashed, int color) {
         float w = h * 0.74f, s = Math.max(2f, h / 12f);
         RectF r = new RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
@@ -307,12 +307,12 @@ public class VolService extends AccessibilityService {
     static Paint textPaint(float size) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        p.setFontFeatureSettings("tnum"); // los números no bailan al cambiar de 9 a 10
+        p.setFontFeatureSettings("tnum"); // digits do not shift when going from 9 to 10
         p.setTextSize(size);
         return p;
     }
 
-    /** Barra vertical que tapa la de la TCL, con el mismo esquema: arriba el nivel, abajo el parlante. */
+    /** Vertical slider covering the TCL one, same layout: level on top, speaker at the bottom. */
     static final class Slider extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint num = textPaint(30);
@@ -346,7 +346,7 @@ public class VolService extends AccessibilityService {
         }
     }
 
-    /** Píldora que tapa el aviso de la TCL sobre la salida óptica. */
+    /** Pill covering the TCL toast about optical output. */
     static final class Pill extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint title = textPaint(28);
@@ -386,7 +386,7 @@ public class VolService extends AccessibilityService {
             float base = h / 2 - 2;
             c.drawText("Sonos Ray", left, base, title);
             value.setColor(muted ? DIM : Color.WHITE);
-            c.drawText(muted ? "Silencio" : String.valueOf(level), right, base, value);
+            c.drawText(muted ? "Muted" : String.valueOf(level), right, base, value);
             bar(c, p, r, left, h / 2 + 18, right, h / 2 + 24, muted ? 0 : level / 100f, false);
         }
     }

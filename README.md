@@ -1,130 +1,130 @@
-# Volumen de la Sonos Ray con el control de una TV TCL
+# Sonos Ray volume with a TCL TV remote
 
-Una app pequeña para Google TV que hace que el control de una TV TCL suba y baje el volumen de una Sonos Ray conectada por cable óptico. También reemplaza el aviso de la TCL por una barra que muestra el volumen real de la Ray.
+A small Google TV app that lets the remote of a TCL TV raise and lower the volume of a Sonos Ray connected by optical cable. It also replaces the TCL warning with an overlay that shows the Ray's real volume.
 
-Probado en una **TCL 65A400 Pro** con Google TV, Android 14, y una **Sonos Ray**.
+Tested on a **TCL 65A400 Pro** running Google TV on Android 14, with a **Sonos Ray**.
 
-## El problema
+## The problem
 
-La Sonos Ray solo se conecta a la TV por cable óptico. Por ese cable viaja el audio, pero no las órdenes de volumen. Por eso el control de la TV no puede cambiar el volumen de la Ray.
+The Sonos Ray only connects to a TV over optical. That cable carries audio, but not volume commands, so the TV remote cannot change the Ray's volume.
 
-En las TCL con Google TV pasa algo más. Cuando la salida está en óptico, la TV deja el volumen fijo y cada vez que aprietas el botón muestra el aviso *"Audio output through optical fibers does not support volume adjustment"* junto a una barra desactivada. Los foros de Sonos y de TCL lo reportan como un problema conocido sin solución oficial. El control de TCL tampoco puede aprender códigos infrarrojos de otros equipos.
+TCL Google TVs add another problem. When the output is set to optical, the TV locks its volume and every button press shows the message *"Audio output through optical fibers does not support volume adjustment"* next to a disabled slider. Sonos and TCL forums report it as a known issue with no official fix. The TCL remote also cannot learn infrared codes for other devices.
 
-## Cómo lo resuelve
+## How it works
 
-Aunque la salida esté en óptico, la TCL sigue moviendo su volumen interno cuando aprietas el botón. Solo que no lo aplica al sonido. La app aprovecha eso:
+Even with optical output, the TCL keeps moving its internal volume when you press the button. It just does not apply it to the sound. The app uses that:
 
-1. Escucha cada cambio del volumen interno de la TV.
-2. Le manda ese mismo volumen a la Ray por la red Wi‑Fi, con la API local que usan los parlantes Sonos.
-3. Dibuja su propia barra exactamente encima de la barra desactivada y del aviso de la TCL. Así lo único que ves es el volumen real de la Ray.
+1. It listens for every change of the TV's internal volume.
+2. It sends the same volume to the Ray over Wi‑Fi, using the local API Sonos speakers expose.
+3. It draws its own overlay exactly on top of the disabled TCL slider and the warning, so all you see is the Ray's real volume.
 
-El silencio también se copia. Si silencias la TV, se silencia la Ray.
+Mute is copied too. Mute the TV and the Ray mutes.
 
-Si cambias la salida de audio a los parlantes de la TV, la app no hace nada y vuelve la interfaz normal de la TCL.
+If you switch the audio output to the TV speakers, the app steps aside and the normal TCL UI comes back.
 
-## Lo que se ve en pantalla
+## What you see on screen
 
-- **A la derecha**, en el lugar de la barra de la TCL, una barra vertical con el número de volumen arriba y un parlante abajo.
-- **Abajo**, en el lugar del aviso, una píldora que dice "Sonos Ray" con el volumen y una barra.
-- Las dos desaparecen solas a los pocos segundos, cuando también se va el aviso de la TCL.
+- **On the right**, in place of the TCL slider, a vertical bar with the volume number on top and a speaker icon at the bottom.
+- **At the bottom**, in place of the warning, a pill that says "Sonos Ray" with the volume and a progress bar.
+- Both disappear a few seconds later, right when the TCL warning goes away.
 
-## Requisitos
+## Requirements
 
-- Una TV TCL con Google TV. Las posiciones de la barra y del aviso están medidas en la 65A400 Pro. En otros modelos puede que haya que medirlas de nuevo, ver más abajo.
-- Una Sonos Ray en la misma red que la TV.
-- Una computadora con [Android Studio](https://developer.android.com/studio) instalado. Solo se usa su SDK y su Java para compilar e instalar. No hace falta abrir ningún proyecto.
-- El cable óptico conectado y la salida de audio de la TV en **Óptico**.
+- A TCL TV with Google TV. The positions of the slider and the warning were measured on the 65A400 Pro. Other models may need them measured again, see below.
+- A Sonos Ray on the same network as the TV.
+- A computer with [Android Studio](https://developer.android.com/studio) installed. Only its SDK and its bundled Java are used to build and install. You do not need to open any project.
+- The optical cable connected and the TV audio output set to **Optical**.
 
-## Instalación
+## Installation
 
-### 1. Activar el modo desarrollador en la TV
+### 1. Turn on developer mode on the TV
 
-1. En la TV ve a **Configuración → Sistema → Acerca de**.
-2. Baja hasta **Compilación del SO de Android TV** y presiona el botón central del control 7 veces seguidas, hasta que diga que ya eres desarrollador.
-3. Vuelve a **Configuración → Sistema → Opciones para desarrolladores** y activa **Depuración por USB** o **Depuración de red**, según lo que muestre tu TV.
-4. Anota la IP de la TV. Está en **Configuración → Red e Internet**, entrando a tu red.
+1. On the TV, go to **Settings → System → About**.
+2. Scroll to **Android TV OS build** and press the center button of the remote 7 times, until it says you are a developer.
+3. Go to **Settings → System → Developer options** and turn on **USB debugging** or **Network debugging**, whichever your TV shows.
+4. Write down the TV's IP address. You can find it in **Settings → Network & Internet** by opening your network.
 
-### 2. Descargar y compilar
+### 2. Download and build
 
-Descarga este repositorio con el botón **Code → Download ZIP** o con `git clone`, entra a la carpeta y compila:
+Download this repository with **Code → Download ZIP** or with `git clone`, open the folder and build:
 
 ```bash
 ./build.sh
 ```
 
-Esto genera `volumen-sonos.apk`. El script usa las rutas que deja Android Studio en macOS. Si tu SDK o tu Java están en otro lugar, define `ANDROID_HOME` y `JAVA_HOME` antes de correrlo.
+This creates `sonos-ray-volume.apk`. The script uses the paths Android Studio sets up on macOS. If your SDK or Java live somewhere else, set `ANDROID_HOME` and `JAVA_HOME` before running it.
 
-### 3. Instalar en la TV
+### 3. Install on the TV
 
 ```bash
-./instalar.sh 192.168.1.50
+./install.sh 192.168.1.50
 ```
 
-Cambia `192.168.1.50` por la IP de tu TV. La primera vez, la TV muestra un aviso para permitir la depuración desde tu computadora. Acéptalo y marca que lo recuerde.
+Replace `192.168.1.50` with your TV's IP. The first time, the TV shows a prompt to allow debugging from your computer. Accept it and tick the option to always allow it.
 
-El script hace todo lo necesario:
+The script does everything needed:
 
-- Instala la app.
-- Activa su servicio de accesibilidad. Android exige ese permiso para que una app pueda dibujar encima de la interfaz del sistema y para mantenerla siempre viva.
-- Le da permiso para arrancar sola cuando prendes la TV. Las TCL bloquean eso por defecto con TCL Guard, así que el script pone la gestión de inicio automático de TCL Guard en manual y autoriza esta app.
+- Installs the app.
+- Enables its accessibility service. Android requires that permission for an app to draw above the system UI and to stay running.
+- Allows it to start on its own when the TV turns on. TCL blocks that by default through TCL Guard, so the script switches TCL Guard's auto start management to manual and allows this app.
 
-### 4. Usarla
+### 4. Use it
 
-Pon la salida de audio de la TV en **Óptico** y usa los botones de volumen y silencio del control como siempre.
+Set the TV audio output to **Optical** and use the volume and mute buttons on the remote as usual.
 
-No hay nada que configurar. La primera vez que cambias el volumen, la app busca sola en la red un parlante cuyo modelo sea Sonos Ray y guarda su dirección. Si un día el router le cambia la IP a la Ray, la app la vuelve a buscar sola.
+There is nothing to configure. The first time you change the volume, the app looks on the network for a speaker whose model is Sonos Ray and remembers its address. If your router ever gives the Ray a new IP, the app finds it again by itself.
 
-## Qué pasa si...
+## What happens if...
 
-| Situación | Qué hace la app |
+| Situation | What the app does |
 |---|---|
-| Apagas y prendes la TV | Sigue funcionando |
-| Desenchufas la TV o se reinicia | Arranca sola al prender |
-| La Ray cambia de IP | La vuelve a buscar en la red |
-| La Ray está apagada o sin red | La píldora dice "La Sonos Ray no responde" y el siguiente toque vuelve a intentar |
-| Cambias la salida a los parlantes de la TV | No hace nada y vuelve la interfaz normal de la TCL |
-| Ajustas el volumen desde la app Sonos | La Ray queda en ese valor hasta el siguiente toque del control, que la lleva al número de la TV |
+| You turn the TV off and on | Keeps working |
+| You unplug the TV or it restarts | Starts on its own at boot |
+| The Ray gets a new IP | Finds it again on the network |
+| The Ray is off or offline | The pill says "Sonos Ray is not responding" and the next press tries again |
+| You switch the output to the TV speakers | Does nothing and the normal TCL UI comes back |
+| You change the volume in the Sonos app | The Ray stays there until the next remote press, which sets it to the TV's number |
 
-## Limitaciones
+## Limitations
 
-- **El volumen de la TV manda.** La Ray siempre queda en el mismo número que la TV. Si la cambias desde la app Sonos, al siguiente toque del control vuelve al número de la TV.
-- **Las posiciones están medidas en la 65A400 Pro a 1920×1080.** Si otro modelo o una actualización de la TCL mueve la barra o el aviso, se van a asomar por detrás. Para medirlas de nuevo, apaga la app, aprieta el volumen y corre `adb shell dumpsys window windows`. Busca las ventanas de `com.android.systemui` y copia sus `frame` en `TCL_SLIDER` y `TCL_TOAST` dentro de `VolService.java`.
-- **Solo busca una Sonos Ray.** Si tienes otra barra Sonos con entrada óptica, cambia `RAY_MODEL` en `VolService.java` por el nombre de su modelo.
-- **La app capta el volumen, no los botones.** Si la TV ya está en 0 o en 100 y aprietas de nuevo, la TV no avisa ningún cambio.
-- **Una actualización del sistema de la TCL podría resetear los permisos.** Si la app deja de arrancar sola, vuelve a correr `./instalar.sh`.
+- **The TV volume is the source of truth.** The Ray always ends up at the same number as the TV. If you change it from the Sonos app, the next remote press brings it back to the TV's number.
+- **Positions are measured on the 65A400 Pro at 1920×1080.** If another model or a TCL update moves the slider or the warning, they will peek out from behind. To measure them again, disable the app, press a volume button and run `adb shell dumpsys window windows`. Look for the `com.android.systemui` windows and copy their `frame` into `TCL_SLIDER` and `TCL_TOAST` in `VolService.java`.
+- **It only looks for a Sonos Ray.** If you have another Sonos soundbar with optical input, change `RAY_MODEL` in `VolService.java` to that model name.
+- **The app reads the volume, not the buttons.** If the TV is already at 0 or 100 and you press again, the TV reports no change.
+- **A TCL system update could reset the permissions.** If the app stops starting on its own, run `./install.sh` again.
 
-## Cómo funciona por dentro
+## Under the hood
 
-Todo está en dos archivos de Java dentro de `src/app/tvsonosvolume/`.
+Everything lives in two Java files in `src/app/tvsonosvolume/`.
 
-- **`VolService.java`** es un servicio de accesibilidad. Se registra para el aviso del sistema `VOLUME_CHANGED_ACTION`, lee el volumen de la TV y, si la salida es óptica, se lo manda a la Ray con una petición SOAP a `RenderingControl` en el puerto 1400. Para encontrar la Ray usa SSDP, el mismo descubrimiento de UPnP que usan los Sonos. Las dos piezas de la interfaz son ventanas de tipo `TYPE_ACCESSIBILITY_OVERLAY`, que quedan por encima de las ventanas de la TCL. Se crean transparentes al arrancar para que aparezcan en el mismo cuadro que la interfaz de la TCL. Si mantienes apretado el botón, solo se manda a la Ray el último valor.
-- **`Start.java`** es una pantalla vacía que se cierra sola. Existe porque Android no activa servicios de una app que nunca se abrió.
+- **`VolService.java`** is an accessibility service. It listens for the `VOLUME_CHANGED_ACTION` system broadcast, reads the TV volume and, when the output is optical, sends it to the Ray with a SOAP request to `RenderingControl` on port 1400. To find the Ray it uses SSDP, the same UPnP discovery Sonos uses. The two pieces of UI are `TYPE_ACCESSIBILITY_OVERLAY` windows, which sit above the TCL windows. They are created transparent at startup so they appear in the same frame as the TCL UI. While a button is held down, only the last value is sent to the Ray.
+- **`Start.java`** is an empty screen that closes itself. It exists because Android does not enable services of an app that was never opened.
 
-No se usa Gradle. `build.sh` compila directo con las herramientas del SDK y el APK pesa unos 20 KB.
+There is no Gradle. `build.sh` compiles directly with the SDK tools and the APK is about 20 KB.
 
-Algunos datos que salieron de revisar la TV y que explican el diseño:
+A few findings from inspecting the TV that explain the design:
 
-- Las teclas de volumen las procesa el sistema de la TCL antes que cualquier app. Por eso no se pueden interceptar los botones y se lee el volumen.
-- El aviso lo muestra la SystemUI de la TCL cuando el ajuste global `tcl_device_out_type` vale 32, que es la salida óptica. Ese mismo ajuste decide por dónde sale el audio, así que no sirve para esconder el aviso.
-- El bloqueo de inicio automático lo hace `TclAppBoot` con un permiso propio de AppOps llamado `AUTO_START`.
+- The TCL system handles the volume keys before any app. That is why the app reads the volume instead of catching the buttons.
+- The warning is shown by the TCL SystemUI when the global setting `tcl_device_out_type` is 32, which means optical output. That same setting decides where the audio goes, so it cannot be used to hide the warning.
+- Auto start blocking is done by `TclAppBoot` through a custom AppOps permission called `AUTO_START`.
 
-## Desinstalar
+## Uninstall
 
 ```bash
-adb connect IP_DE_LA_TV:5555
+adb connect TV_IP:5555
 adb uninstall app.tvsonosvolume
 ```
 
-Si quieres volver a dejar TCL Guard en gestión automática:
+To put TCL Guard back on automatic management:
 
 ```bash
 adb shell settings put system app_auto_boot_auto_management 1
 ```
 
-## Aviso
+## Disclaimer
 
-Este proyecto no tiene relación con TCL ni con Sonos. Usa la API local de los parlantes Sonos y funciones estándar de Android. Úsalo bajo tu propio riesgo.
+This project is not affiliated with TCL or Sonos. It uses the local API of Sonos speakers and standard Android features. Use it at your own risk.
 
-## Licencia
+## License
 
-MIT. Ver [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
