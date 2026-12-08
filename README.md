@@ -4,6 +4,8 @@ A small Google TV app that lets the remote of a TCL TV raise and lower the volum
 
 Tested on a **TCL 65A400 Pro** running Google TV on Android 14, with a **Sonos Ray**.
 
+Using an AI coding agent to set it up? Point it to [AGENTS.md](AGENTS.md), which has the exact commands, expected outputs and checks.
+
 ## The problem
 
 The Sonos Ray only connects to a TV over optical. That cable carries audio, but not volume commands, so the TV remote cannot change the Ray's volume.
